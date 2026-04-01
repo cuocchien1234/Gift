@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Đi Muôn Nơi Travel — Gift Card</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          screens: {
+            'xs': '380px',
+            '3xl': '1600px',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .font-serif-display { font-family: 'Playfair Display', serif; }
+
+    /* ===== NOISE TEXTURE ===== */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* ===== SAFE AREA (notched phones) ===== */
+    .safe-pad {
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* ===== GIFT BOX ===== */
+    .gift-wrapper { perspective: 1000px; }
+    .gift-lid {
+      transform-origin: top center;
+      transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .opened .gift-lid {
+      transform: rotateX(-150deg) translateY(-8px);
+    }
+    .gift-box {
+      transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.3s ease;
+    }
+    .gift-box.pressing {
+      transform: scale(0.96) translateY(3px) !important;
+      transition: transform 0.12s ease-in;
+    }
+    /* Hover only on pointer devices */
+    @media (hover: hover) {
+      .gift-box:hover {
+        transform: scale(1.04) translateY(-2px);
+      }
+    }
+
+    /* Ribbon */
+    .ribbon-v {
+      position: absolute; top: 0; bottom: 0; left: 50%;
+      transform: translateX(-50%); width: 18px; background: #dc2626; z-index: 2;
+    }
+    .ribbon-h {
+      position: absolute; left: 0; right: 0; top: 50%;
+      transform: translateY(-50%); height: 18px; background: #dc2626; z-index: 2;
+    }
+    .ribbon-bow {
+      position: absolute; top: -20px; left: 50%;
+      transform: translateX(-50%); z-index: 3; font-size: 38px; line-height: 1;
+    }
+
+    /* Inner glow */
+    .inner-glow {
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, rgba(255,255,255,0.9) 0%, transparent 70%);
+      opacity: 0; transition: opacity 0.6s ease; z-index: 1; border-radius: 0 0 1rem 1rem;
+    }
+    .glow-active .inner-glow { opacity: 1; }
+
+    /* ===== BACKDROP ===== */
+    .backdrop-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.2);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      opacity: 0; transition: opacity 0.6s ease;
+      pointer-events: none; z-index: 40;
+    }
+    .backdrop-overlay.active { opacity: 1; pointer-events: auto; }
+
+    /* ===== BROCHURE ===== */
+    .brochure {
+      transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                  transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+
+    .brochure-inner {
+      transition: transform 0.4s ease, box-shadow 0.4s ease;
+      transform-style: preserve-3d;
+    }
+    @media (hover: hover) {
+      .brochure-inner:hover {
+        box-shadow: 0 30px 70px -15px rgba(0,0,0,0.18);
+      }
+    }
+
+    /* Light sweep */
+    @keyframes light-sweep {
+      0% { transform: translateX(-100%) skewX(-15deg); }
+      100% { transform: translateX(300%) skewX(-15deg); }
+    }
+    .light-sweep {
+      position: absolute; inset: 0; overflow: hidden;
+      z-index: 5; pointer-events: none; border-radius: inherit;
+    }
+    .light-sweep::after {
+      content: ''; position: absolute; top: 0; bottom: 0; width: 40%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transform: translateX(-100%) skewX(-15deg);
+    }
+    .sweep-active .light-sweep::after {
+      animation: light-sweep 1.2s 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+
+    /* Ken Burns */
+    @keyframes ken-burns {
+      0% { transform: scale(1.12) translate(1%, 1%); }
+      100% { transform: scale(1.04) translate(-1%, -1%); }
+    }
+    .ken-burns { animation: ken-burns 20s ease-in-out infinite alternate; }
+
+    /* Image mask reveal */
+    .img-mask-wrapper {
+      clip-path: inset(100% 0 0 0);
+      transition: clip-path 0.9s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    }
+    .img-mask-wrapper.revealed { clip-path: inset(0 0 0 0); }
+
+    /* Image hover — pointer only */
+    .img-container img { transition: transform 0.6s ease, filter 0.6s ease; }
+    @media (hover: hover) {
+      .img-container:hover img { transform: scale(1.06); filter: brightness(1.06); }
+    }
+
+    /* Staggered text */
+    @keyframes text-reveal {
+      0% { opacity: 0; transform: translateY(22px); filter: blur(4px); }
+      100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+    }
+    .text-animate { opacity: 0; transform: translateY(22px); }
+    .text-animate.visible {
+      animation: text-reveal 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+
+    /* Section reveal */
+    @keyframes section-reveal {
+      0% { opacity: 0; transform: translateY(30px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .section-animate { opacity: 0; transform: translateY(30px); }
+    .section-animate.visible {
+      animation: section-reveal 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+
+    /* Line reveal */
+    .line-reveal {
+      transform: scaleX(0); transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      transform-origin: center;
+    }
+    .line-reveal.visible { transform: scaleX(1); }
+
+    /* Glow pulse */
+    @keyframes glow-pulse {
+      0%, 100% { box-shadow: 0 0 30px rgba(220,38,38,0), 0 20px 50px -12px rgba(0,0,0,0.12); }
+      50% { box-shadow: 0 0 40px rgba(220,38,38,0.05), 0 20px 50px -12px rgba(0,0,0,0.16); }
+    }
+    .glow-pulse-active { animation: glow-pulse 3s ease-in-out infinite; }
+
+    /* Pulse hint */
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 0.5; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-2px); }
+    }
+    .pulse-hint { animation: pulse-soft 2.5s ease-in-out infinite; }
+
+    /* Confetti */
+    @keyframes confetti-fall {
+      0% { transform: translateY(-10px) rotate(0deg) scale(0); opacity: 0; }
+      15% { opacity: 1; transform: translateY(20px) rotate(90deg) scale(1); }
+      100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed; top: -10px; border-radius: 2px; z-index: 100; pointer-events: none;
+    }
+
+    /* Floating particles */
+    @keyframes float-up {
+      0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
+      10% { opacity: 0.5; }
+      90% { opacity: 0.2; }
+      100% { transform: translateY(-200px) translateX(30px) scale(0); opacity: 0; }
+    }
+    .particle {
+      position: fixed; width: 4px; height: 4px; border-radius: 50%;
+      pointer-events: none; z-index: 45;
+    }
+
+    /* Icon badge — responsive */
+    .icon-badge {
+      width: 40px; height: 40px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 12px; font-size: 18px;
+    }
+    @media (min-width: 640px) {
+      .icon-badge { width: 48px; height: 48px; font-size: 22px; }
+    }
+
+    /* Scroll container — responsive max-height */
+    .brochure-scroll {
+      max-height: 92vh;
+      max-height: 92dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: #d1d5db transparent;
+    }
+    @media (min-width: 640px) {
+      .brochure-scroll { max-height: 88vh; max-height: 88dvh; }
+    }
+    @media (min-width: 1024px) {
+      .brochure-scroll { max-height: 85vh; max-height: 85dvh; }
+    }
+    .brochure-scroll::-webkit-scrollbar { width: 4px; }
+    .brochure-scroll::-webkit-scrollbar-track { background: transparent; }
+    .brochure-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+
+    /* ===== LANDSCAPE PHONE FIX ===== */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .gift-lid-size { width: 180px; height: 48px; }
+      .gift-body-size { width: 168px; height: 120px; }
+      .brochure-scroll { max-height: 90vh; max-height: 90dvh; }
+      .hero-img { height: 140px !important; }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen min-h-dvh flex items-center justify-center overflow-hidden safe-pad">
+
+  <!-- Backdrop -->
+  <div id="backdrop" class="backdrop-overlay"></div>
+
+  <!-- ===== GIFT BOX ===== -->
+  <div id="giftScene" class="flex flex-col items-center cursor-pointer select-none px-4" onclick="openGift()">
+    <div class="gift-wrapper">
+      <div id="giftBox" class="gift-box relative">
+        <!-- Lid -->
+        <div id="giftLid" class="gift-lid relative
+          w-44 h-12 xs:w-52 xs:h-14 sm:w-64 sm:h-16 md:w-72 md:h-[72px] lg:w-80 lg:h-20
+          bg-white border-2 border-gray-200 rounded-t-2xl shadow-lg z-10 gift-lid-size">
+          <div class="ribbon-h rounded-sm"></div>
+          <div class="ribbon-bow">🎀</div>
+        </div>
+        <!-- Body -->
+        <div class="relative
+          w-40 h-28 xs:w-48 xs:h-36 sm:w-60 sm:h-44 md:w-[268px] md:h-48 lg:w-[300px] lg:h-56
+          bg-white border-2 border-t-0 border-gray-200 rounded-b-2xl shadow-xl mx-auto overflow-hidden gift-body-size">
+          <div class="ribbon-v rounded-sm"></div>
+          <div class="ribbon-h rounded-sm"></div>
+          <div class="inner-glow"></div>
+        </div>
+      </div>
+    </div>
+    <p id="hintText" class="mt-4 xs:mt-5 sm:mt-6 text-xs xs:text-sm text-gray-400 font-medium tracking-wide pulse-hint transition-all duration-500">
+      Nhấn để mở quà
+    </p>
+  </div>
+
+  <!-- ===== BROCHURE ===== -->
+  <div id="brochure" class="brochure fixed inset-0 flex items-center justify-center
+    p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8
+    z-50 opacity-0 pointer-events-none scale-90 translate-y-6">
+    <div class="brochure-inner bg-white
+      rounded-2xl xs:rounded-3xl
+      shadow-2xl overflow-hidden
+      w-full max-w-[calc(100vw-16px)] xs:max-w-[calc(100vw-24px)] sm:max-w-lg md:max-w-xl lg:max-w-2xl
+      border border-gray-100 glow-pulse-active brochure-scroll" id="brochureInner">
+
+      <!-- Light sweep -->
+      <div class="light-sweep"></div>
+
+      <!-- ===== HERO IMAGE ===== -->
+      <div class="relative overflow-hidden img-container">
+        <div class="img-mask-wrapper" id="imgMask">
+          <img src="img.jpg" alt="Hà Giang Travel"
+            class="ken-burns w-full object-cover hero-img
+              h-44 xs:h-52 sm:h-64 md:h-72 lg:h-80" />
+        </div>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex flex-col justify-end
+          p-4 xs:p-5 sm:p-6 md:p-8 lg:p-10">
+          <p class="text-animate text-white/60 text-[10px] xs:text-xs font-semibold tracking-[0.2em] uppercase mb-1 xs:mb-2" data-delay="0">
+            Brochure chuyến đi
+          </p>
+          <h1 class="text-animate font-serif-display text-white
+            text-2xl xs:text-3xl sm:text-4xl md:text-[2.75rem] lg:text-5xl
+            font-bold leading-tight" data-delay="80">
+            Đi Muôn Nơi Travel
+          </h1>
+          <p class="text-animate text-white/80
+            text-sm xs:text-base sm:text-lg md:text-xl
+            font-medium mt-1 md:mt-2" data-delay="160">
+            Hà Giang cùng Tự
+          </p>
+        </div>
+      </div>
+
+      <!-- ===== LỜI CẢM ƠN ===== -->
+      <div class="section-animate px-4 xs:px-5 sm:px-6 md:px-8 lg:px-10 pt-5 xs:pt-6 sm:pt-8 pb-2" data-delay="300">
+        <div class="bg-red-50 border border-red-100 rounded-xl xs:rounded-2xl p-4 xs:p-5 sm:p-6 md:p-8 text-center">
+          <p class="text-red-400 text-xl xs:text-2xl mb-2 xs:mb-3">❤️</p>
+          <p class="text-gray-700 text-sm xs:text-base sm:text-lg md:text-xl leading-relaxed">
+            Cảm ơn bạn đã tin tưởng và chọn đồng hành cùng
+            <span class="font-semibold text-gray-900">Đi Muôn Nơi Travel</span>
+          </p>
+          <p class="text-gray-500 text-xs xs:text-sm sm:text-base md:text-lg mt-1.5 xs:mt-2">
+            Chúc mọi người có một chuyến đi vui vẻ
+          </p>
+        </div>
+      </div>
+
+      <!-- ===== ĐIỂM NỔI BẬT ===== -->
+      <div class="section-animate px-4 xs:px-5 sm:px-6 md:px-8 lg:px-10 pt-4 xs:pt-5 sm:pt-6 pb-2" data-delay="450">
+        <h2 class="text-[10px] xs:text-xs font-semibold text-gray-400 tracking-[0.15em] uppercase mb-3 xs:mb-4">Điểm nổi bật</h2>
+        <div class="grid grid-cols-3 gap-2 xs:gap-3 md:gap-4">
+          <div class="bg-gray-50 rounded-xl xs:rounded-2xl p-3 xs:p-4 md:p-5 text-center border border-gray-100">
+            <div class="icon-badge bg-blue-50 text-blue-500 mx-auto mb-1.5 xs:mb-2">🏍️</div>
+            <p class="text-[11px] xs:text-xs sm:text-sm font-semibold text-gray-700">Xe máy</p>
+            <p class="text-[10px] xs:text-[11px] sm:text-xs text-gray-400 mt-0.5">Phượt tự do</p>
+          </div>
+          <div class="bg-gray-50 rounded-xl xs:rounded-2xl p-3 xs:p-4 md:p-5 text-center border border-gray-100">
+            <div class="icon-badge bg-green-50 text-green-500 mx-auto mb-1.5 xs:mb-2">⛰️</div>
+            <p class="text-[11px] xs:text-xs sm:text-sm font-semibold text-gray-700">Đèo núi</p>
+            <p class="text-[10px] xs:text-[11px] sm:text-xs text-gray-400 mt-0.5">Mã Pí Lèng</p>
+          </div>
+          <div class="bg-gray-50 rounded-xl xs:rounded-2xl p-3 xs:p-4 md:p-5 text-center border border-gray-100">
+            <div class="icon-badge bg-red-50 text-red-500 mx-auto mb-1.5 xs:mb-2">VN</div>
+            <p class="text-[11px] xs:text-xs sm:text-sm font-semibold text-gray-700">Cột cờ</p>
+            <p class="text-[10px] xs:text-[11px] sm:text-xs text-gray-400 mt-0.5">Lũng Cú</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== LỊCH TRÌNH ===== -->
+
+      <!-- ===== THÔNG TIN LIÊN HỆ ===== -->
+      <div class="section-animate px-4 xs:px-5 sm:px-6 md:px-8 lg:px-10 pt-4 xs:pt-5 sm:pt-6 pb-2" data-delay="750">
+        <div class="line-reveal border-t border-gray-100 mb-4 xs:mb-5 sm:mb-6" id="footerLine"></div>
+        <h2 class="text-[10px] xs:text-xs font-semibold text-gray-400 tracking-[0.15em] uppercase mb-3 xs:mb-4">Liên hệ</h2>
+        <div class="flex flex-col xs:flex-row gap-2 xs:gap-3 md:gap-4">
+          <div class="flex-1 bg-gray-50 rounded-lg xs:rounded-xl p-3 xs:p-4 md:p-5 border border-gray-100 flex items-center gap-2.5 xs:gap-3">
+            <span class="text-base xs:text-lg">📞</span>
+            <div>
+              <p class="text-[10px] xs:text-[11px] text-gray-400 font-medium">Hotline</p>
+              <p class="text-xs xs:text-sm md:text-base font-semibold text-gray-700">0365689738</p>
+            </div>
+          </div>
+          <div class="flex-1 bg-gray-50 rounded-lg xs:rounded-xl p-3 xs:p-4 md:p-5 border border-gray-100 flex items-center gap-2.5 xs:gap-3">
+            <span class="text-base xs:text-lg">💬</span>
+            <div>
+              <p class="text-[10px] xs:text-[11px] text-gray-400 font-medium">Fanpage</p>
+              <p class="text-xs xs:text-sm md:text-base font-semibold text-gray-700">Đi Muôn Nơi Travel</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== FOOTER ===== -->
+      <div class="section-animate px-4 xs:px-6 py-4 xs:py-5 sm:py-6 text-center" data-delay="850">
+        <p class="text-[10px] xs:text-[11px] text-gray-300 tracking-wider uppercase font-medium">Ha Giang Loop</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let opened = false;
+    let cardVisible = false;
+    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+    function openGift() {
+      if (opened) return;
+      opened = true;
+
+      const scene = document.getElementById('giftScene');
+      const giftBox = document.getElementById('giftBox');
+      const brochure = document.getElementById('brochure');
+      const backdrop = document.getElementById('backdrop');
+      const hint = document.getElementById('hintText');
+
+      // Stage 1: Press down
+      giftBox.classList.add('pressing');
+      hint.style.opacity = '0';
+
+      setTimeout(() => {
+        // Stage 2: Release + open lid
+        giftBox.classList.remove('pressing');
+        giftBox.style.transform = 'scale(1.02)';
+
+        // Stage 3: Inner glow
+        giftBox.querySelector('.relative:last-child').classList.add('glow-active');
+        giftBox.parentElement.classList.add('opened');
+
+        // Stage 4: Transition to brochure
+        setTimeout(() => {
+          backdrop.classList.add('active');
+          scene.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+          scene.style.opacity = '0';
+          scene.style.transform = 'scale(0.85) translateY(20px)';
+
+          setTimeout(() => {
+            scene.style.display = 'none';
+
+            // Reveal brochure
+            brochure.classList.remove('opacity-0', 'pointer-events-none', 'scale-90', 'translate-y-6');
+            brochure.style.transform = 'scale(1) translateY(0)';
+            brochure.style.opacity = '1';
+            cardVisible = true;
+
+            // Image mask reveal
+            setTimeout(() => {
+              document.getElementById('imgMask').classList.add('revealed');
+              document.getElementById('brochureInner').classList.add('sweep-active');
+            }, 200);
+
+            // Text animations
+            document.querySelectorAll('.text-animate').forEach(el => {
+              const delay = parseInt(el.dataset.delay) || 0;
+              setTimeout(() => el.classList.add('visible'), 500 + delay);
+            });
+
+            // Section animations
+            document.querySelectorAll('.section-animate').forEach(el => {
+              const delay = parseInt(el.dataset.delay) || 0;
+              setTimeout(() => el.classList.add('visible'), 500 + delay);
+            });
+
+            // Footer line
+            setTimeout(() => {
+              document.getElementById('footerLine').classList.add('visible');
+            }, 1300);
+
+            // Effects
+            spawnConfetti();
+            setTimeout(spawnParticles, 600);
+          }, 450);
+        }, 700);
+      }, 150);
+    }
+
+    /* ===== 3D TILT — desktop only ===== */
+    if (!isTouch) {
+      const brochureInner = document.getElementById('brochureInner');
+      brochureInner.addEventListener('mousemove', (e) => {
+        if (!cardVisible) return;
+        const rect = brochureInner.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        brochureInner.style.transform = `perspective(1000px) rotateY(${x * 4}deg) rotateX(${-y * 4}deg)`;
+      });
+      brochureInner.addEventListener('mouseleave', () => {
+        if (!cardVisible) return;
+        brochureInner.style.transform = 'perspective(1000px) rotateY(0deg) rotateX(0deg)';
+      });
+    }
+
+    /* ===== CONFETTI — fewer on mobile ===== */
+    function spawnConfetti() {
+      const count = isTouch ? 30 : 50;
+      const colors = ['#dc2626', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animation = `confetti-fall ${1.8 + Math.random() * 2.5}s cubic-bezier(0.25,0.46,0.45,0.94) forwards`;
+        piece.style.animationDelay = Math.random() * 0.6 + 's';
+        piece.style.width = (5 + Math.random() * 7) + 'px';
+        piece.style.height = (5 + Math.random() * 7) + 'px';
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 5000);
+      }
+    }
+
+    /* ===== PARTICLES — fewer on mobile ===== */
+    function spawnParticles() {
+      const count = isTouch ? 6 : 12;
+      const colors = ['rgba(220,38,38,0.25)', 'rgba(245,158,11,0.2)', 'rgba(59,130,246,0.2)', 'rgba(255,255,255,0.35)'];
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = (20 + Math.random() * 60) + 'vw';
+        p.style.bottom = '10vh';
+        p.style.background = colors[Math.floor(Math.random() * colors.length)];
+        p.style.width = (3 + Math.random() * 5) + 'px';
+        p.style.height = p.style.width;
+        p.style.animation = `float-up ${4 + Math.random() * 6}s ease-out forwards`;
+        p.style.animationDelay = (Math.random() * 3) + 's';
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 12000);
+      }
+    }
+  </script>
+</body>
+</html>
